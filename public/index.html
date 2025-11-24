@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <title>Bate-papo Node.js e Socket.IO</title>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <style>
+        body {
+            background-color: #f5f5f5;
+            font-family: Arial, Helvetica, sans-serif;
+            display: flex;
+            justify-content: center;
+            padding-top: 40px;
+            margin: 0;
+        }
+
+        /* Container geral */
+        #container {
+            width: 500px;
+        }
+
+        /* Tela de login */
+        #login {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.2);
+        }
+
+        #login input {
+            width: 100%;
+            height: 35px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding-left: 10px;
+        }
+
+        #login button {
+            width: 100%;
+            height: 40px;
+            border: none;
+            background-color: lightseagreen;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #login button:hover {
+            background-color: #0e8f87;
+        }
+
+        /* Ocultar chat até logar */
+        #chat {
+            display: none;
+        }
+
+        /* Caixa de mensagens */
+        #mensagens {
+            background: white;
+            height: 400px;
+            overflow-y: auto;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0px 0px 10px rgba(0,0,0,0.2);
+            margin-bottom: 15px;
+
+            /* IMPORTANTE para alinhar mensagens */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 🔵 Mensagens padrão (base) */
+        .msg {
+            padding: 10px;
+            border-radius: 12px;
+            max-width: 70%;
+            margin-bottom: 10px;
+            font-size: 14px;
+            word-break: break-word;
+        }
+
+        /* 🟢 Mensagens enviadas (direita) */
+        .msg-enviada {
+            background: #d1f8d1;
+            color: #000;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        /* ⚪ Mensagens recebidas (esquerda) */
+        .msg-recebida {
+            background: #e6e6e6;
+            color: #000;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        /* ✨ Mensagens de sistema */
+        .sistema {
+            text-align: center;
+            font-size: 12px;
+            color: #777;
+            margin: 15px 0;
+            font-style: italic;
+        }
+
+        /* Campo de digitar */
+        #messageBox {
+            display: flex;
+            gap: 5px;
+        }
+
+        #mensagem {
+            flex: 1;
+            height: 35px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding-left: 10px;
+        }
+
+        #enviarBtn {
+            width: 80px;
+            border: none;
+            background-color: lightseagreen;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        #enviarBtn:hover {
+            background-color: #0e8f87;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="container">
+
+    <!-- TELA DE LOGIN -->
+    <div id="login">
+        <h2>Entrar no Chat</h2>
+        <input id="nome" placeholder="Seu nome..." autocomplete="off">
+        <button onclick="entrar()">Entrar</button>
+    </div>
+
+    <!-- CHAT -->
+    <div id="chat">
+        <div id="mensagens"></div>
+
+        <div id="messageBox">
+            <input id="mensagem" placeholder="Digite sua mensagem..." autocomplete="off">
+            <button id="enviarBtn">Enviar</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const socket = io();
+    let nomeUsuario = "";
+
+    const loginDiv = document.getElementById("login");
+    const chatDiv = document.getElementById("chat");
+    const mensagens = document.getElementById("mensagens");
+
+    // Função de entrar no chat
+    function entrar() {
+        const nome = document.getElementById("nome").value.trim();
+
+        if (!nome) {
+            alert("Digite um nome válido!");
+            return;
+        }
+
+        nomeUsuario = nome;
+
+        // Envia para o servidor
+        socket.emit("usuario entrou", nomeUsuario);
+
+        // Troca a tela
+        loginDiv.style.display = "none";
+        chatDiv.style.display = "block";
+    }
+
+    // Enviar mensagem
+    document.getElementById("enviarBtn").addEventListener("click", () => {
+        const msg = document.getElementById("mensagem").value.trim();
+        if (!msg) return;
+
+        socket.emit("chat message", {
+            nome: nomeUsuario,
+            mensagem: msg
+        });
+
+        document.getElementById("mensagem").value = "";
+    });
+
+    // Receber mensagem normal
+    socket.on("chat message", dados => {
+        const div = document.createElement("div");
+
+        // Verifica se a mensagem é do próprio usuário
+        if (dados.nome === nomeUsuario) {
+            div.classList.add("msg", "msg-enviada");
+        } else {
+            div.classList.add("msg", "msg-recebida");
+        }
+
+        div.textContent = `${dados.nome}: ${dados.mensagem}`;
+        mensagens.appendChild(div);
+        mensagens.scrollTop = mensagens.scrollHeight;
+    });
+
+    // Mensagem de sistema: usuário entrou
+    socket.on("usuario entrou", nome => {
+        const div = document.createElement("div");
+        div.classList.add("sistema");
+        div.textContent = `${nome} entrou no chat`;
+        mensagens.appendChild(div);
+        mensagens.scrollTop = mensagens.scrollHeight;
+    });
+
+    // Mensagem de sistema: usuário saiu
+    socket.on("usuario saiu", nome => {
+        const div = document.createElement("div");
+        div.classList.add("sistema");
+        div.textContent = `${nome} saiu do chat`;
+        mensagens.appendChild(div);
+        mensagens.scrollTop = mensagens.scrollHeight;
+    });
+</script>
+
+</body>
+</html>
